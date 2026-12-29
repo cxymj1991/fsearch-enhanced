@@ -91,6 +91,12 @@ void
 fsearch_application_window_apply_search_revealer_config(FsearchApplicationWindow *win);
 
 void
+fsearch_application_window_apply_header_width_config(FsearchApplicationWindow *win);
+
+void
+fsearch_application_window_refresh_open_count_sort(FsearchApplicationWindow *win);
+
+void
 fsearch_application_window_added(FsearchApplicationWindow *win, FsearchApplication *app);
 
 void

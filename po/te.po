@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: fsearch 0.1beta4.58-6c306-dirty\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-20 13:29+0200\n"
+"POT-Creation-Date: 2026-12-22 10:24+0100\n"
 "PO-Revision-Date: 2020-09-09 07:36+0000\n"
 "Last-Translator: akash rao <akash.rao.ind@gmail.com>\n"
 "Language-Team: Telugu <https://hosted.weblate.org/projects/fsearch/"
@@ -413,12 +413,12 @@ msgstr "వర్షన్ సమాచారము చూపించుము"
 msgid "Index rescan: applying changes…"
 msgstr ""
 
-#: src/fsearch_database_file.c:1337
+#: src/fsearch_database_file.c:1356
 #, fuzzy
 msgid "Loading folders…"
 msgstr "డేటాబేస్ ని తెస్తున్నాము…"
 
-#: src/fsearch_database_file.c:1353
+#: src/fsearch_database_file.c:1372
 #, fuzzy
 msgid "Loading files…"
 msgstr "ఫైల్ లని తీసివేస్తున్నాము…"

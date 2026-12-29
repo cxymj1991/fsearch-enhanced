@@ -40,6 +40,7 @@ libfsearch_sources = [
     'fsearch_database_sort.c',
     'fsearch_database_work.c',
     'fsearch_file_utils.c',
+    'fsearch_open_count.c',
     'fsearch_filter.c',
     'fsearch_filter_editor.c',
     'fsearch_filter_manager.c',

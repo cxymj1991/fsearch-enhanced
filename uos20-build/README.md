@@ -1,4 +1,4 @@
-# FSearch 0.3.2 增强版 · 打包与安装速查
+# FSearch 0.3.3.1 增强版 · 打包与安装速查
 
 面向统信 UOS 20 专业版（Debian 10）的离线构建与安装。
 
@@ -6,11 +6,11 @@
 
 ## 〇、目录结构（所有东西都在这一个文件夹里）
 
-把 **`fsearch-0.3.2-enhanced/` 整个文件夹**放到虚拟机桌面，然后：
+把 **`fsearch-0.3.3-enhanced/` 整个文件夹**放到虚拟机桌面，然后：
 
 ```
 桌面/
-└── fsearch-0.3.2-enhanced/          ← 只需拷这一个文件夹
+└── fsearch-0.3.3-enhanced/          ← 只需拷这一个文件夹
     ├── 一键编译.sh                  ← ★ 双击这个
     ├── src/                         ← 源码
     ├── meson.build
@@ -21,13 +21,13 @@
     │   ├── uninstall_offline.sh
     │   └── README.md
     └── 输出/                         ← 脚本自动创建，产物都在这里
-        ├── fsearch-0.3.2-uos20-portable.tar.gz
-        ├── fsearch-0.3.2-2_amd64.deb
+        ├── fsearch-0.3.3.1-uos20-portable.tar.gz
+        ├── fsearch-0.3.3.1_amd64.deb
         └── 编译日志.log
 ```
 
 **桌面上不会出现任何散落的编译产物**——便携包、deb、日志全部收在
-`fsearch-0.3.2-enhanced/输出/` 里。编译完只需把这一个「输出」文件夹拷走。
+`fsearch-0.3.3-enhanced/输出/` 里。编译完只需把这一个「输出」文件夹拷走。
 
 ---
 
@@ -40,7 +40,7 @@
 - **图形界面**：右键 `一键编译.sh` → 属性 → 勾选「允许作为程序执行」→ 确定
 - **终端**：
   ```bash
-  cd ~/桌面/fsearch-0.3.2-enhanced && chmod +x 一键编译.sh
+  cd ~/桌面/fsearch-0.3.3-enhanced && chmod +x 一键编译.sh
   ```
 
 ### 第 2 步：双击 `一键编译.sh`
@@ -59,7 +59,7 @@
 ### 也可以用命令行编译
 
 ```bash
-cd ~/桌面/fsearch-0.3.2-enhanced/uos20-build
+cd ~/桌面/fsearch-0.3.3-enhanced/uos20-build
 sudo bash build_fsearch_uos20.sh   # 只出便携包
 bash build_deb.sh                  # 再出 deb（不需要 sudo）
 ```
@@ -70,13 +70,13 @@ bash build_deb.sh                  # 再出 deb（不需要 sudo）
 
 ## 二、安装到离线单位电脑
 
-把虚拟机上 `fsearch-0.3.2-enhanced/输出/` 里的文件拷到单位电脑（U 盘即可），
+把虚拟机上 `fsearch-0.3.3-enhanced/输出/` 里的文件拷到单位电脑（U 盘即可），
 然后三选一：
 
 | 方式 | 需要拷哪些文件 | 操作 |
 |---|---|---|
-| **A（推荐）** | `fsearch-0.3.2-2_amd64.deb` | **双击**，按提示输密码 |
-| B | 那个 deb | `sudo apt install ./fsearch-0.3.2-2_amd64.deb` |
+| **A（推荐）** | `fsearch-0.3.3.1_amd64.deb` | **双击**，按提示输密码 |
+| B | 那个 deb | `sudo apt install ./fsearch-0.3.3.1_amd64.deb` |
 | C | `.tar.gz` + `install_offline.sh` | 两个文件放同一目录后 `sudo bash install_offline.sh` |
 
 > 方式 C 完全不碰 deb 机制，若单位不便开安全策略开关就选它。
@@ -148,7 +148,7 @@ systemd 自启动单元与 XDG autostart 残留。**不会动任何系统自带�
 A：先跑一键诊断脚本（只读，不改任何东西）：
 
 ```bash
-cd ~/桌面/fsearch-0.3.2-enhanced/uos20-build
+cd ~/桌面/fsearch-0.3.3-enhanced/uos20-build
 bash 诊断右键菜单.sh
 ```
 
@@ -172,11 +172,11 @@ bash 诊断右键菜单.sh
    `~/.config/fsearch/fsearch.conf` 里的 `context-menu=true`。
 
 **Q：编译时报「源码里缺少 src/fsearch_compat.h」**
-A：说明编译的是上游原版 0.3.2 目录，不是增强版。请确认路径里有
-`fsearch-0.3.2-enhanced/src/fsearch_compat.h`。
+A：说明编译的是上游原版 0.3.3 目录，不是增强版。请确认路径里有
+`fsearch-0.3.3-enhanced/src/fsearch_compat.h`。
 
 **Q：编译时 meson 报 GLib 版本不满足**
-A：0.3.2 上游要求 GLib ≥ 2.62，而 UOS 20 是 2.58.3。本增强版已把
+A：上游（自 0.3.2 起）要求 GLib ≥ 2.62，而 UOS 20 是 2.58.3。本增强版已把
 `src/meson.build` 下限调回 2.58 并提供 `src/fsearch_compat.h` 垫片，
 正常不应出现；若出现请确认源码目录正确。
 

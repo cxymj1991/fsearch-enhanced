@@ -3,6 +3,7 @@
 #include "fsearch_database_entry_flags.h"
 #include "fsearch_database_index_properties.h"
 #include "fsearch_file_utils.h"
+#include "fsearch_open_count.h"
 #include "fsearch_string_utils.h"
 
 #include <gio/gio.h>
@@ -56,6 +57,8 @@ db_entry_compare_context_free(FsearchDatabaseEntryCompareContext *ctx) {
 
     g_clear_pointer(&ctx->file_type_table, g_hash_table_unref);
     g_clear_pointer(&ctx->entry_to_file_type_table, g_hash_table_unref);
+    g_clear_pointer(&ctx->open_count_snapshot, g_hash_table_unref);
+    g_clear_pointer(&ctx->entry_open_count_cache, g_hash_table_unref);
     g_clear_pointer(&ctx, free);
 }
 
@@ -67,7 +70,37 @@ db_entry_compare_context_new(FsearchDatabaseSortOrderChain chain) {
     ctx->file_type_table = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
     ctx->entry_to_file_type_table = g_hash_table_new(NULL, NULL);
     ctx->chain = chain;
+
+    // 只有排序链里确实含"打开次数"时才创建快照/缓存，普通排序零额外开销
+    for (uint32_t i = 0; i < chain.length; ++i) {
+        if (chain.properties[i] == DATABASE_INDEX_PROPERTY_OPEN_COUNT) {
+            ctx->open_count_snapshot = fsearch_open_count_snapshot();
+            ctx->entry_open_count_cache = g_hash_table_new(NULL, NULL);
+            break;
+        }
+    }
     return ctx;
+}
+
+// 取条目的历史打开次数（按完整路径查快照）。结果按 entry 指针缓存在本次排序上下文里，
+// 避免同一条目在 O(n log n) 次比较中反复构造完整路径字符串。
+static guint32
+get_open_count_for_entry(FsearchDatabaseEntry *entry, FsearchDatabaseEntryCompareContext *ctx) {
+    gpointer cached = g_hash_table_lookup(ctx->entry_open_count_cache, entry);
+    if (cached) {
+        return (guint32)GPOINTER_TO_UINT(cached) - 1;
+    }
+    guint32 count = 0;
+    g_autoptr(GString) path_full = db_entry_get_path_full(entry);
+    if (path_full && ctx->open_count_snapshot) {
+        gpointer value = g_hash_table_lookup(ctx->open_count_snapshot, path_full->str);
+        if (value) {
+            count = (guint32)GPOINTER_TO_UINT(value);
+        }
+    }
+    // 存 count + 1，使 count == 0 时缓存值非 NULL（GUINT_TO_POINTER(0) 是 NULL，无法区分"未缓存"）
+    g_hash_table_insert(ctx->entry_open_count_cache, entry, GUINT_TO_POINTER(count + 1));
+    return count;
 }
 
 bool
@@ -414,6 +447,17 @@ compare_entries_by_property(FsearchDatabaseEntry **a,
         return db_entry_compare_entries_by_modification_time(a, b);
     case DATABASE_INDEX_PROPERTY_FILETYPE:
         return db_entry_compare_entries_by_type(a, b, ctx);
+    case DATABASE_INDEX_PROPERTY_OPEN_COUNT: {
+        const guint32 count_a = get_open_count_for_entry(*a, ctx);
+        const guint32 count_b = get_open_count_for_entry(*b, ctx);
+        if (count_a > count_b) {
+            return 1;
+        }
+        else if (count_a < count_b) {
+            return -1;
+        }
+        return 0;
+    }
     default:
         return 0;
     }

@@ -10,6 +10,15 @@
 #define DATABASE_INDEX_PROPERTY_MODIFICATION_TIME_STRING "Date Modified"
 #define DATABASE_INDEX_PROPERTY_FILETYPE_STRING "Type"
 #define DATABASE_INDEX_PROPERTY_EXTENSION_STRING "Extension"
+// 增强版虚拟排序属性：历史打开次数。
+// 【刻意不复用上面的 enum 空间】上面的枚举顺序与数据库文件格式绑定（排序索引数组按枚举值下标存储），
+// 往中间/末尾插入新枚举会改变 NUM_DATABASE_INDEX_PROPERTIES，破坏旧数据库文件兼容性。
+// 因此这里用一个远大于 NUM_DATABASE_INDEX_PROPERTIES 的独立常量表示"虚拟列"：
+//   - 列表显示：由 fsearch_open_count 模块按完整路径查询计数
+//   - 排序：由 fsearch_database_sort.c 走"手动排序链"（chain 首项为该虚拟属性），
+//          索引数组查找/保存等所有以 NUM_DATABASE_INDEX_PROPERTIES 为界的循环都会自然跳过它。
+#define DATABASE_INDEX_PROPERTY_OPEN_COUNT 100
+#define DATABASE_INDEX_PROPERTY_OPEN_COUNT_STRING "Open Count"
 
 // WARNING: Do not change the order!
 // Changing the order will break the database file format

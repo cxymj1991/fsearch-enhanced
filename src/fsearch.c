@@ -35,6 +35,7 @@
 #include "fsearch_autostart.h"
 #include "fsearch_context_menu.h"
 #include "fsearch_global_hotkey.h"
+#include "fsearch_open_count.h"
 
 #ifdef HAVE_CONFIG_H
 #include <config.h>
@@ -364,6 +365,9 @@ fsearch_application_shutdown(GApplication *app) {
 
     config_save(self->config);
 
+    // 落盘历史打开次数记录
+    fsearch_open_count_shutdown();
+
     // database and config have been written at this point.
     if (inhibit_cookie != 0) {
         gtk_application_uninhibit(GTK_APPLICATION(self), inhibit_cookie);
@@ -484,6 +488,9 @@ fsearch_application_startup(GApplication *app) {
     if (!config_load(self->config)) {
         config_load_default(self->config);
     }
+
+    // 初始化历史打开次数记录（加载延迟到首次使用）
+    fsearch_open_count_init();
 
     g_autofree char *db_file_path = g_build_filename(g_get_user_data_dir(), "fsearch", "fsearch.db", NULL);
     g_autoptr(GFile) db_file = g_file_new_for_path(db_file_path);

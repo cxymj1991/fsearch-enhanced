@@ -187,12 +187,21 @@ run_file_chooser_dialog(GtkButton *button, FsearchPreferencesFileChooserContext 
     gtk_file_chooser_set_select_multiple(GTK_FILE_CHOOSER(dialog), TRUE);
 }
 
+// 让列表列标题可拖动调整宽度（GtkTreeViewColumn 默认 resizable=FALSE，导致"数据库"页的列表
+// 列宽完全拖不动；并且列宽调整后 autosize 不应再覆盖用户的手动调整）。
+static void
+column_make_resizable(GtkTreeViewColumn *col) {
+    gtk_tree_view_column_set_resizable(col, TRUE);
+    gtk_tree_view_column_set_min_width(col, 32);
+}
+
 static void
 column_text_append(GtkTreeView *view, const char *name, gboolean expand, int id) {
     GtkCellRenderer *renderer = gtk_cell_renderer_text_new();
     GtkTreeViewColumn *col = gtk_tree_view_column_new_with_attributes(name, renderer, "text", id, NULL);
     gtk_tree_view_column_set_expand(col, expand);
     gtk_tree_view_column_set_sort_column_id(col, id);
+    column_make_resizable(col);
     gtk_tree_view_append_column(view, col);
 }
 
@@ -589,6 +598,7 @@ column_toggle_append(GtkTreeView *view, GtkTreeModel *model, const char *name, i
 
     GtkTreeViewColumn *col = gtk_tree_view_column_new_with_attributes(name, renderer, "active", id, NULL);
     gtk_tree_view_column_set_sort_column_id(col, id);
+    column_make_resizable(col);
     gtk_tree_view_append_column(view, col);
     g_signal_connect(renderer, "toggled", cb, user_data);
 }
@@ -602,6 +612,7 @@ column_text_editable_append(GtkTreeView *view, const char *name, gboolean expand
     GtkTreeViewColumn *col = gtk_tree_view_column_new_with_attributes(name, renderer, "text", id, NULL);
     gtk_tree_view_column_set_expand(col, expand);
     gtk_tree_view_column_set_sort_column_id(col, id);
+    column_make_resizable(col);
     gtk_tree_view_append_column(view, col);
 }
 
@@ -618,6 +629,7 @@ column_combo_append(GtkTreeView *view,
 
     GtkTreeViewColumn *col = gtk_tree_view_column_new_with_attributes(name, renderer, NULL);
     gtk_tree_view_column_set_cell_data_func(col, renderer, (GtkTreeCellDataFunc)cell_data_cb, NULL, NULL);
+    column_make_resizable(col);
     gtk_tree_view_append_column(view, col);
 }
 

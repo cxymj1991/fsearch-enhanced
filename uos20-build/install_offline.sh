@@ -6,7 +6,7 @@
 # 完全不触碰系统包管理器、不升级任何系统库，仅往 /opt/fsearch 释放文件。
 #
 # 用法（需要 root，因为要写 /opt 和 /usr/local/bin）：
-#   sudo bash install_offline.sh fsearch-0.3.2-uos20-portable.tar.gz
+#   sudo bash install_offline.sh fsearch-0.3.3.1-uos20-portable.tar.gz
 #
 # 卸载：推荐直接用配套脚本（会一并清掉文件管理器右键菜单项）
 #   sudo bash uninstall_offline.sh
@@ -29,8 +29,8 @@ if [ -n "${1:-}" ]; then
   if [ ! -f "$ARCHIVE" ]; then
     ARCHIVE="$SCRIPT_DIR/$1"
   fi
-elif [ -f "$SCRIPT_DIR/fsearch-0.3.2-uos20-portable.tar.gz" ]; then
-  ARCHIVE="$SCRIPT_DIR/fsearch-0.3.2-uos20-portable.tar.gz"
+elif [ -f "$SCRIPT_DIR/fsearch-0.3.3.1-uos20-portable.tar.gz" ]; then
+  ARCHIVE="$SCRIPT_DIR/fsearch-0.3.3.1-uos20-portable.tar.gz"
 else
   # 退一步：只在脚本目录里找 fsearch-*.tar.gz（不碰其它无关 tar 包，避免误装）。
   # 仅当恰好只有一个时才自动选用；若有多个则要求用户显式指定，避免装错。
@@ -45,7 +45,7 @@ else
       echo "   在脚本目录发现多个 fsearch-*.tar.gz，请明确指定要安装的那一个："
       printf '     - %s\n' "${candidates[@]}"
     else
-      echo "   请把 fsearch-0.3.2-uos20-portable.tar.gz 与本脚本放在同一目录，"
+      echo "   请把 fsearch-0.3.3.1-uos20-portable.tar.gz 与本脚本放在同一目录，"
       echo "   或显式传入归档路径。"
     fi
     exit 1

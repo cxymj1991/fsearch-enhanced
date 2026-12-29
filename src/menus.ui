@@ -290,6 +290,10 @@
                 <attribute name="label" translatable="yes">Date Modified</attribute>
                 <attribute name="action">win.show_modified_column</attribute>
             </item>
+            <item>
+                <attribute name="label" translatable="yes">打开次数</attribute>
+                <attribute name="action">win.show_open_count_column</attribute>
+            </item>
         </section>
     </menu>
 </interface>

@@ -7,6 +7,7 @@
 #include "fsearch_config.h"
 #include "fsearch_database_entry_info.h"
 #include "fsearch_file_utils.h"
+#include "fsearch_open_count.h"
 
 #include <glib/gi18n.h>
 #include <gtk/gtk.h>
@@ -182,6 +183,12 @@ fsearch_result_view_query_tooltip(FsearchResultView *view,
                  //"%Y-%m-%d %H:%M",
                  localtime(&mtime));
         text = g_strdup(mtime_formatted);
+        break;
+    }
+    case DATABASE_INDEX_PROPERTY_OPEN_COUNT: {
+        GString *path_full = fsearch_database_entry_info_get_path_full(info);
+        const guint32 count = path_full ? fsearch_open_count_get(path_full->str) : 0;
+        text = g_strdup_printf("%u", count);
         break;
     }
     default:
@@ -475,12 +482,20 @@ fsearch_result_view_draw_row(FsearchResultView *result_view,
                 text = text_time;
                 break;
             }
+            case DATABASE_INDEX_PROPERTY_OPEN_COUNT: {
+                GString *path_full = fsearch_database_entry_info_get_path_full(info);
+                const guint32 count = path_full ? fsearch_open_count_get(path_full->str) : 0;
+                text_autofree = g_strdup_printf("%u", count);
+                text = text_autofree;
+                break;
+            }
             default:
                 text = NULL;
             }
         }
 
-        if (config->highlight_search_terms) {
+        // 虚拟列（打开次数）没有搜索高亮属性，跳过；否则会触发 set_pango_layout_attributes 的越界断言
+        if (config->highlight_search_terms && column->type >= 0 && column->type < NUM_DATABASE_INDEX_PROPERTIES) {
             set_pango_layout_attributes(layout, info, column->type);
         }
 

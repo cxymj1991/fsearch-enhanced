@@ -79,6 +79,10 @@ struct _FsearchConfig {
     bool show_indexing_status;
     bool close_to_tray;
 
+    // 顶部搜索栏布局（0 表示自动/默认）
+    int32_t search_entry_width; // 搜索框宽度（像素）；0=自动铺满剩余空间
+    int32_t scope_combo_width;  // 搜索范围下拉框宽度（像素）；0=自动（不超过窗口 1/2）
+
     // 集成与后台
     bool autostart;          // 开机自动在后台启动
     bool context_menu;       // 注册到右键菜单（用 FSearch 搜索此文件夹）
@@ -101,6 +105,7 @@ struct _FsearchConfig {
     bool show_extension_column;
     bool show_size_column;
     bool show_modified_column;
+    bool show_open_count_column;
 
     char *sort_by;
     bool sort_ascending;
@@ -111,6 +116,7 @@ struct _FsearchConfig {
     uint32_t extension_column_width;
     uint32_t size_column_width;
     uint32_t modified_column_width;
+    uint32_t open_count_column_width;
 
     uint32_t name_column_pos;
     uint32_t path_column_pos;

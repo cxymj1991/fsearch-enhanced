@@ -28,6 +28,7 @@
 #include "fsearch_database_work.h"
 #include "fsearch_file_utils.h"
 #include "fsearch_list_view.h"
+#include "fsearch_open_count.h"
 #include "fsearch_preview.h"
 #include "fsearch_statusbar.h"
 #include "fsearch_string_utils.h"
@@ -463,6 +464,28 @@ append_file_to_list(FsearchDatabaseEntry *entry, gpointer data) {
     *list = g_list_append(*list, g_file_new_for_path(path_full->str));
 }
 
+// 记录被打开条目的历史打开次数（增强版功能）：在真正发起打开动作前调用
+static void
+record_selected_entry_open(FsearchDatabaseEntry *entry, gpointer user_data) {
+    (void)user_data;
+    g_autoptr(GString) path_full = db_entry_get_path_full(entry);
+    if (path_full && path_full->len > 0) {
+        fsearch_open_count_record(path_full->str);
+    }
+}
+
+static void
+record_open_for_selection(FsearchApplicationWindow *win) {
+    fsearch_application_window_selection_for_each(win, record_selected_entry_open, NULL);
+    // 立即重绘，让"打开次数"列即时刷新
+    FsearchListView *list = fsearch_application_window_get_listview(win);
+    if (list) {
+        gtk_widget_queue_draw(GTK_WIDGET(list));
+    }
+    // 若当前正按打开次数排序，计数变化后要重新排序，保持顺序与最新计数一致
+    fsearch_application_window_refresh_open_count_sort(win);
+}
+
 static void
 action_after_open(bool action_mouse) {
     FsearchConfig *config = fsearch_application_get_config(FSEARCH_APPLICATION_DEFAULT);
@@ -499,6 +522,7 @@ launch_selection_for_app_info(FsearchApplicationWindow *win, GAppInfo *app_info)
     if (file_list) {
         g_app_info_launch(app_info, file_list, G_APP_LAUNCH_CONTEXT(launch_context), NULL);
         g_list_free_full(g_steal_pointer(&file_list), g_object_unref);
+        record_open_for_selection(win);
     }
 }
 
@@ -641,6 +665,10 @@ fsearch_window_action_open_generic(FsearchApplicationWindow *win, bool open_pare
                                                                                  : collect_selected_entry_path,
                                                   &paths);
 
+    // 仅"打开结果本身"才计入打开次数；"打开所在文件夹"（Ctrl+Enter / 菜单）不计
+    if (paths && !open_parent_folder) {
+        record_open_for_selection(win);
+    }
     open_paths(win, paths, mode, triggered_with_mouse);
 }
 
@@ -655,8 +683,21 @@ fsearch_window_action_open_row(FsearchApplicationWindow *win, uint32_t row_idx, 
     const FsearchOpenMode mode = get_open_mode(open_parent_folder);
     GString *path = mode == OPEN_MODE_PARENT_PATHS ? fsearch_database_entry_info_get_path(info)
                                                    : fsearch_database_entry_info_get_path_full(info);
-    if (!path) {
+    GString *path_full = fsearch_database_entry_info_get_path_full(info);
+    if (!path || !path_full) {
         return;
+    }
+
+    // 仅"打开结果本身"才计入打开次数：
+    // 双击"路径"列（double_click_path）或"打开所在文件夹"实际打开的是父目录，不计入该结果的打开次数。
+    if (!open_parent_folder) {
+        fsearch_open_count_record(path_full->str);
+        FsearchListView *list = fsearch_application_window_get_listview(win);
+        if (list) {
+            gtk_widget_queue_draw(GTK_WIDGET(list));
+        }
+        // 若当前正按打开次数排序，计数 +1 后立即用最新计数重新排序，避免新打开条目仍停在旧位置
+        fsearch_application_window_refresh_open_count_sort(win);
     }
 
     open_paths(win, g_list_append(NULL, g_strdup(path->str)), mode, true);
@@ -942,6 +983,22 @@ fsearch_window_action_show_modified_column(GSimpleAction *action, GVariant *vari
 }
 
 static void
+fsearch_window_action_show_open_count_column(GSimpleAction *action, GVariant *variant, gpointer user_data) {
+    FsearchApplicationWindow *self = user_data;
+    FsearchListView *list = FSEARCH_LIST_VIEW(fsearch_application_window_get_listview(self));
+    FsearchListViewColumn *col = fsearch_list_view_get_first_column_for_type(list,
+                                                                             DATABASE_INDEX_PROPERTY_OPEN_COUNT);
+    if (!col) {
+        return;
+    }
+    const gboolean value = g_variant_get_boolean(variant);
+    fsearch_list_view_column_set_visible(list, col, value);
+    g_simple_action_set_state(action, variant);
+    FsearchConfig *config = fsearch_application_get_config(FSEARCH_APPLICATION_DEFAULT);
+    config->show_open_count_column = value;
+}
+
+static void
 action_toggle_state_cb(GSimpleAction *saction, GVariant *parameter, gpointer user_data) {
     GAction *action = G_ACTION(saction);
 
@@ -979,6 +1036,7 @@ static GActionEntry FsearchWindowActions[] = {
     {"show_extension_column", action_toggle_state_cb, NULL, "true", fsearch_window_action_show_extension_column},
     {"show_size_column", action_toggle_state_cb, NULL, "true", fsearch_window_action_show_size_column},
     {"show_modified_column", action_toggle_state_cb, NULL, "true", fsearch_window_action_show_modified_column},
+    {"show_open_count_column", action_toggle_state_cb, NULL, "true", fsearch_window_action_show_open_count_column},
     //{ "update_database",     fsearch_window_action_update_database },
     // View
     {"show_statusbar", action_toggle_state_cb, NULL, "true", fsearch_window_action_show_statusbar},
@@ -1032,6 +1090,7 @@ fsearch_window_actions_update(FsearchApplicationWindow *self) {
     action_set_enabled(group, "show_extension_column", TRUE);
     action_set_enabled(group, "show_size_column", TRUE);
     action_set_enabled(group, "show_modified_column", TRUE);
+    action_set_enabled(group, "show_open_count_column", TRUE);
 
     FsearchConfig *config = fsearch_application_get_config(FSEARCH_APPLICATION_DEFAULT);
     action_set_active_bool(group, "show_statusbar", config->show_statusbar);
@@ -1046,6 +1105,7 @@ fsearch_window_actions_update(FsearchApplicationWindow *self) {
     action_set_active_bool(group, "show_extension_column", config->show_extension_column);
     action_set_active_bool(group, "show_size_column", config->show_size_column);
     action_set_active_bool(group, "show_modified_column", config->show_modified_column);
+    action_set_active_bool(group, "show_open_count_column", config->show_open_count_column);
     action_set_active_int(group, "filter", active_filter);
 }
 

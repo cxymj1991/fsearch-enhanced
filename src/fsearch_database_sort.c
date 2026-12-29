@@ -52,6 +52,12 @@ fsearch_database_sort_order_chain_for_property(FsearchDatabaseIndexProperty prop
         // fsearch_database_sort_order_chain_prepend().
         chain.properties[chain.length++] = DATABASE_INDEX_PROPERTY_FILETYPE;
         break;
+    case DATABASE_INDEX_PROPERTY_OPEN_COUNT:
+        // 增强版虚拟属性：没有数据库索引，用 [打开次数, Name, Path] 的固定链做手动排序。
+        chain.properties[chain.length++] = DATABASE_INDEX_PROPERTY_OPEN_COUNT;
+        chain.properties[chain.length++] = DATABASE_INDEX_PROPERTY_NAME;
+        chain.properties[chain.length++] = DATABASE_INDEX_PROPERTY_PATH;
+        break;
     default:
         break;
     }
@@ -142,7 +148,9 @@ fsearch_database_sort_results(FsearchDatabaseSortOrderChain old_chain,
     const FsearchDatabaseIndexProperty old_sort_order = old_chain.length > 0 ? old_chain.properties[0]
                                                                              : DATABASE_INDEX_PROPERTY_NONE;
 
-    if (old_sort_order == new_sort_order) {
+    // 注意：打开次数是运行时可变的外部数据（打开一次就 +1），不能复用上一次排序结果；
+    // 否则点击同一列（升/降序切换）或计数变化后再次排序都会拿到过期顺序。
+    if (old_sort_order == new_sort_order && new_sort_order != DATABASE_INDEX_PROPERTY_OPEN_COUNT) {
         // Sort order didn't change, use the old results
         *files_out = darray_ref(files_in);
         *folders_out = darray_ref(folders_in);
@@ -167,6 +175,11 @@ fsearch_database_sort_results(FsearchDatabaseSortOrderChain old_chain,
     const FsearchDatabaseSortOrderChain new_chain = fsearch_database_sort_order_chain_prepend(old_chain, new_sort_order);
 
     bool parallel_sort = true;
+    // 打开次数排序的比较器共享同一份快照/entry 计数缓存（非线程安全），必须单线程，
+    // 与 FILETYPE 同理。
+    if (new_sort_order == DATABASE_INDEX_PROPERTY_OPEN_COUNT) {
+        parallel_sort = false;
+    }
     if (new_sort_order == DATABASE_INDEX_PROPERTY_FILETYPE) {
         // Sorting by type can be really slow, because it accesses the filesystem to determine the type of files
         // To mitigate that issue to a certain degree we cache the filetype for each file

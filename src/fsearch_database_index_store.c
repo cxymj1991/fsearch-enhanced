@@ -1194,6 +1194,10 @@ fsearch_database_index_store_get_files(FsearchDatabaseIndexStore *store, Fsearch
     if (!store->is_sorted) {
         return NULL;
     }
+    // 虚拟排序属性（如打开次数）不在索引数组范围内，越界访问会踩坏内存
+    if (sort_order <= DATABASE_INDEX_PROPERTY_NONE || sort_order >= NUM_DATABASE_INDEX_PROPERTIES) {
+        return NULL;
+    }
 
     return store->file_chunks[sort_order] ? fsearch_database_chunked_array_ref(store->file_chunks[sort_order]) : NULL;
 }
@@ -1202,6 +1206,9 @@ FsearchDatabaseChunkedArray *
 fsearch_database_index_store_get_folders(FsearchDatabaseIndexStore *store, FsearchDatabaseIndexProperty sort_order) {
     g_return_val_if_fail(store, NULL);
     if (!store->is_sorted) {
+        return NULL;
+    }
+    if (sort_order <= DATABASE_INDEX_PROPERTY_NONE || sort_order >= NUM_DATABASE_INDEX_PROPERTIES) {
         return NULL;
     }
 
@@ -1410,13 +1417,20 @@ fsearch_database_index_store_search(FsearchDatabaseIndexStore *store,
 
     g_autoptr(GTimer) timer = g_timer_new();
 
-    g_autoptr(FsearchDatabaseChunkedArray) file_chunks = fsearch_database_index_store_get_files(store, sort_order);
-    g_autoptr(FsearchDatabaseChunkedArray) folder_chunks = fsearch_database_index_store_get_folders(store, sort_order);
+    // 虚拟排序属性"打开次数"没有对应的数据库排序索引：先按 Name 有序块搜索，
+    // 得到结果后再用 fsearch_database_search_view_sort() 按 [打开次数, Name, Path] 手动排序。
+    const FsearchDatabaseIndexProperty requested_sort_order = sort_order;
+    FsearchDatabaseIndexProperty chunk_sort_order = sort_order;
+    if (chunk_sort_order == DATABASE_INDEX_PROPERTY_OPEN_COUNT) {
+        chunk_sort_order = DATABASE_INDEX_PROPERTY_NAME;
+    }
+    g_autoptr(FsearchDatabaseChunkedArray) file_chunks = fsearch_database_index_store_get_files(store, chunk_sort_order);
+    g_autoptr(FsearchDatabaseChunkedArray) folder_chunks = fsearch_database_index_store_get_folders(store, chunk_sort_order);
 
     if (!file_chunks && !folder_chunks) {
-        sort_order = DATABASE_INDEX_PROPERTY_NAME;
-        file_chunks = fsearch_database_index_store_get_files(store, sort_order);
-        folder_chunks = fsearch_database_index_store_get_folders(store, sort_order);
+        chunk_sort_order = DATABASE_INDEX_PROPERTY_NAME;
+        file_chunks = fsearch_database_index_store_get_files(store, chunk_sort_order);
+        folder_chunks = fsearch_database_index_store_get_folders(store, chunk_sort_order);
     }
 
     if (!file_chunks && !folder_chunks) {
@@ -1451,16 +1465,19 @@ fsearch_database_index_store_search(FsearchDatabaseIndexStore *store,
         const bool is_complete = !g_cancellable_is_cancelled(cancellable);
 
         // We only ever search in pre-sorted (fast-indexed) arrays, so the canonical chain for
-        // `sort_order` alone already fully describes the result order.
+        // `chunk_sort_order` alone already fully describes the result order.
         FsearchDatabaseSearchView *view = fsearch_database_search_view_new(id,
                                                                            query,
                                                                            found_files,
                                                                            found_folders,
                                                                            NULL,
                                                                            fsearch_database_sort_order_chain_for_property(
-                                                                               sort_order),
+                                                                               chunk_sort_order),
                                                                            sort_type,
                                                                            is_complete);
+        if (view && requested_sort_order == DATABASE_INDEX_PROPERTY_OPEN_COUNT) {
+            fsearch_database_search_view_sort(view, NULL, NULL, requested_sort_order, sort_type, cancellable);
+        }
         g_hash_table_insert(store->search_results, GUINT_TO_POINTER(id), view);
         g_debug("[index_store] search duration: %f", g_timer_elapsed(timer, NULL));
 

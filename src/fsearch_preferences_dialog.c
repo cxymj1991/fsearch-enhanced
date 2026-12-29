@@ -52,6 +52,8 @@ struct _FsearchPreferencesDialog {
     GtkToggleButton *autostart_button;
     GtkToggleButton *context_menu_button;
     GtkEntry *global_hotkey_entry;
+    GtkSpinButton *search_entry_width_spinbutton;
+    GtkSpinButton *scope_combo_width_spinbutton;
 
     // Search page
     GtkToggleButton *auto_search_in_path_button;
@@ -154,6 +156,9 @@ update_config(FsearchPreferencesDialog *self) {
     const char *hk = gtk_entry_get_text(self->global_hotkey_entry);
     g_clear_pointer(&self->config->global_hotkey, g_free);
     self->config->global_hotkey = g_strdup(hk ? hk : "");
+
+    self->config->search_entry_width = gtk_spin_button_get_value_as_int(self->search_entry_width_spinbutton);
+    self->config->scope_combo_width = gtk_spin_button_get_value_as_int(self->scope_combo_width_spinbutton);
 
     self->config->auto_search_in_path = gtk_toggle_button_get_active(self->auto_search_in_path_button);
     self->config->auto_match_case = gtk_toggle_button_get_active(self->auto_match_case_button);
@@ -330,6 +335,8 @@ fsearch_preferences_dialog_constructed(GObject *object) {
     // 让输入框能捕获组合键（如 Win+F、Alt+F），而非只接收字符“f”
     g_signal_connect(self->global_hotkey_entry, "key-press-event",
                      G_CALLBACK(on_global_hotkey_entry_key_pressed), self);
+    gtk_spin_button_set_value(self->search_entry_width_spinbutton, self->config_old->search_entry_width);
+    gtk_spin_button_set_value(self->scope_combo_width_spinbutton, self->config_old->scope_combo_width);
     gtk_toggle_button_set_active(self->auto_search_in_path_button, self->config_old->auto_search_in_path);
     gtk_toggle_button_set_active(self->auto_match_case_button, self->config_old->auto_match_case);
     gtk_toggle_button_set_active(self->search_as_you_type_button, self->config_old->search_as_you_type);
@@ -388,6 +395,8 @@ fsearch_preferences_dialog_class_init(FsearchPreferencesDialogClass *klass) {
     gtk_widget_class_bind_template_child(widget_class, FsearchPreferencesDialog, autostart_button);
     gtk_widget_class_bind_template_child(widget_class, FsearchPreferencesDialog, context_menu_button);
     gtk_widget_class_bind_template_child(widget_class, FsearchPreferencesDialog, global_hotkey_entry);
+    gtk_widget_class_bind_template_child(widget_class, FsearchPreferencesDialog, search_entry_width_spinbutton);
+    gtk_widget_class_bind_template_child(widget_class, FsearchPreferencesDialog, scope_combo_width_spinbutton);
     gtk_widget_class_bind_template_child(widget_class, FsearchPreferencesDialog, auto_search_in_path_button);
     gtk_widget_class_bind_template_child(widget_class, FsearchPreferencesDialog, auto_match_case_button);
     gtk_widget_class_bind_template_child(widget_class, FsearchPreferencesDialog, search_as_you_type_button);

@@ -7,11 +7,11 @@
 # 不必每次都手工敲命令。
 #
 # 用法（在 UOS 20 / Debian 10 上，需与构建同版本）：
-#   bash build_deb.sh                      # 自动找 ./fsearch-0.3.2-uos20-portable.tar.gz
+#   bash build_deb.sh                      # 自动找 ./fsearch-0.3.3.1-uos20-portable.tar.gz
 #   bash build_deb.sh /path/to/xxx.tar.gz  # 显式指定便携包
 #
 # 产物：
-#   ./fsearch-0.3.2-uos20_amd64.deb
+#   ./fsearch-0.3.3.1_amd64.deb
 #
 # 之后把 .deb 拷到单位电脑，双击安装即可。
 # 卸载：UOS「软件中心」→ 找到 FSearch → 卸载
@@ -28,7 +28,7 @@ set -euo pipefail
 
 PREFIX=/opt/fsearch
 PKG_NAME=fsearch
-PKG_VERSION=0.3.2-2
+PKG_VERSION=0.3.3.1
 ARCH="$(dpkg --print-architecture 2>/dev/null || echo amd64)"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -108,6 +108,9 @@ Description: Fast file search utility (增强版 / UOS 20 离线版)
   - 文件管理器右键菜单「用 FSearch 搜索…」
   - 搜索结果批量重命名
   - 结果列表多选后可直接拖拽复制/剪切
+  - 历史打开次数统计，结果列表可按打开次数排序
+  - 搜索栏 / 搜索范围下拉框宽度可调
+  - 修复数据库页列表列宽无法拖动
  运行依赖已随包附带，除 glibc 核心库外无需联网安装任何系统库。
 EOF
 

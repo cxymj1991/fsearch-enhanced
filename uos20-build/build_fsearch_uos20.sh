@@ -2,7 +2,7 @@
 #
 # build_fsearch_uos20.sh
 # ---------------------------------------------------------------------------
-# 在「统信 UOS 20（基于 Debian 10）」的虚拟机里编译 fsearch 0.3.2，
+# 在「统信 UOS 20（基于 Debian 10）」的虚拟机里编译 fsearch 0.3.3，
 # 并打成一个「自带依赖、可直接拷贝到离线单位电脑」的便携 tar 包。
 #
 # 适用环境：
@@ -11,13 +11,13 @@
 #   - 目标机（单位电脑）：同版本 UOS 20，不能上网 —— 本脚本产出的包无需它联网
 #
 # 用法：
-#   sudo bash build_fsearch_uos20.sh /path/to/fsearch-0.3.2    # 传解压后的源码目录
-#   sudo bash build_fsearch_uos20.sh /path/to/fsearch-0.3.2.tar.gz  # 传源码 tar 包（自动解压）
+#   sudo bash build_fsearch_uos20.sh /path/to/fsearch-0.3.3    # 传解压后的源码目录
+#   sudo bash build_fsearch_uos20.sh /path/to/fsearch-0.3.3.tar.gz  # 传源码 tar 包（自动解压）
 #   sudo bash build_fsearch_uos20.sh                          # 不传：自动在脚本目录找
-#     （优先 fsearch-0.3.2 目录，其次 fsearch-*.tar.gz，都找不到才报错）
+#     （优先 fsearch-0.3.3 目录，其次 fsearch-*.tar.gz，都找不到才报错）
 #
 # 产物：
-#   当前目录下的 fsearch-0.3.2-uos20-portable.tar.gz
+#   当前目录下的 fsearch-0.3.3.1-uos20-portable.tar.gz
 #   拷到单位电脑后，用 install_offline.sh 解包即可。
 # ---------------------------------------------------------------------------
 set -euo pipefail
@@ -36,7 +36,7 @@ SRC_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 # 避免在桌面 / 当前工作目录散落一堆文件。
 OUT_DIR="$SRC_ROOT/输出"
 mkdir -p "$OUT_DIR"
-OUT="$OUT_DIR/fsearch-0.3.2-uos20-portable.tar.gz"
+OUT="$OUT_DIR/fsearch-0.3.3.1-uos20-portable.tar.gz"
 
 # 定位源码：优先用传入参数；未传则自动在脚本目录找（目录优先，其次 tar.gz）。
 # 传的是 tar.gz 时解压到临时目录。结果输出到 $WORK/src（源码根目录）。
@@ -56,9 +56,9 @@ locate_src() {
     fi
   else
     # 未传参：脚本目录里按优先级找
-    # 依次尝试 fsearch-0.3.2-enhanced（增强版实际目录名）、fsearch-0.3.2（上游原版目录名），
+    # 依次尝试 fsearch-0.3.3-enhanced（增强版实际目录名）、fsearch-0.3.3（上游原版目录名），
     # 命中的那个直接用。这样无论用户把增强版还是原版目录放在哪都能自动识别。
-    for d in fsearch-0.3.2-enhanced fsearch-0.3.2; do
+    for d in fsearch-0.3.3-enhanced fsearch-0.3.3; do
       if [ -z "$candidate_dir" ] && [ -d "$SCRIPT_DIR/$d" ]; then
         candidate_dir="$SCRIPT_DIR/$d"
       fi
@@ -88,13 +88,13 @@ locate_src() {
     mkdir -p "$WORK/src"
     echo "== 解压源码 $candidate_tar ==" >&2
     tar -xzf "$candidate_tar" -C "$WORK/src"
-    # tar 包解压后通常是单个顶层目录（fsearch-0.3.2），取其第一个条目
+    # tar 包解压后通常是单个顶层目录（fsearch-0.3.3），取其第一个条目
     local extracted
     extracted="$(find "$WORK/src" -mindepth 1 -maxdepth 1 -type d | head -n1)"
     [ -n "$extracted" ] || { echo "tar 包内没有目录，解压失败" >&2; return 1; }
     echo "$extracted"
   else
-    echo "未找到源码。请把源码目录 fsearch-0.3.2 或 fsearch-*.tar.gz 放到脚本同目录，"
+    echo "未找到源码。请把源码目录 fsearch-0.3.3 或 fsearch-*.tar.gz 放到脚本同目录，"
     echo "或显式传入：sudo bash build_fsearch_uos20.sh <源码目录或tar.gz>" >&2
     return 1
   fi
@@ -115,17 +115,48 @@ is_core() {
   return 1
 }
 
-echo "== [1/5] 安装编译依赖（仅构建机需要联网） =="
-sudo apt-get update
-sudo apt-get install -y --no-install-recommends \
-  meson ninja-build pkg-config gettext itstool \
-  gcc \
-  libicu-dev libpcre2-dev libglib2.0-dev libgtk-3-dev libx11-dev \
-  appstream libxml2-utils yelp-tools
+echo "== [1/5] 检查编译依赖（已安装则跳过 apt 联网） =="
+# 说明：UOS 20 的企业软件源（hwe/professional/appstore）经常出现 401 Unauthorized 或
+# 签名失效，导致 apt-get update 直接返回非 0；旧脚本在 set -e 下会因此中止编译。
+# 这里改为：先检查依赖包是否都已安装 → 已安装直接跳过 apt；有缺失才尝试联网安装，
+# 且 apt 失败不立即中止，最后用「命令 + pkg-config 模块是否可用」做真实校验。
+BUILD_DEPS="meson ninja-build pkg-config gettext itstool gcc libicu-dev libpcre2-dev libglib2.0-dev libgtk-3-dev libx11-dev appstream libxml2-utils yelp-tools"
+missing_deps=""
+for pkg in $BUILD_DEPS; do
+  if ! dpkg -s "$pkg" >/dev/null 2>&1; then
+    missing_deps="$missing_deps $pkg"
+  fi
+done
+
+if [ -z "$missing_deps" ]; then
+  echo "  编译依赖已全部安装，跳过 apt-get update/install（无需联网）"
+else
+  echo "  缺少依赖:$missing_deps"
+  echo "  尝试 apt 安装（软件源报错会自动忽略，之后按实际工具校验）..."
+  sudo apt-get update || echo "  ⚠ apt-get update 失败（软件源不可用，例如 401/签名失效），继续尝试..."
+  # shellcheck disable=SC2086
+  sudo apt-get install -y --no-install-recommends $BUILD_DEPS \
+    || echo "  ⚠ apt-get install 未完全成功（可能仍是软件源 401），继续检查本机现有工具..."
+fi
 #   libx11-dev       -> 全局快捷键（XGrabKey）所需
 #   appstream        -> 提供 metainfo.its（i18n.merge_file type:'xml' 必需）
 #   libxml2-utils    -> 提供 xmllint（消除 gresource 的 XMLLINT 警告）
 #   yelp-tools       -> 提供 yelp-build（gnome.yelp 生成帮助文档必需）
+
+missing_tools=""
+for cmd in meson ninja pkg-config gcc gettext itstool xmllint yelp-build; do
+  command -v "$cmd" >/dev/null 2>&1 || missing_tools="$missing_tools $cmd"
+done
+for mod in gtk+-3.0 glib-2.0 gio-unix-2.0 libpcre2-8 icu-uc x11; do
+  pkg-config --exists "$mod" 2>/dev/null || missing_tools="$missing_tools pkg:$mod"
+done
+if [ -n "$missing_tools" ]; then
+  echo "❌ 编译依赖仍缺失:$missing_tools" >&2
+  echo "   本机 UOS 软件源返回 401/签名失效，apt 无法补齐依赖。" >&2
+  echo "   请先在有网环境下载对应 deb 离线安装（或恢复软件源）后重试。" >&2
+  exit 1
+fi
+echo "  ✓ 编译工具与依赖库齐全"
 
 echo "== [2/5] 配置并编译 =="
 [ -d "$SRC" ] || { echo "找不到源码目录: $SRC"; exit 1; }
@@ -133,17 +164,17 @@ echo "  使用源码: $SRC"
 cd "$SRC"
 
 # ---------- GLib 版本兼容 ----------
-# 0.3.2 上游要求 GLib >= 2.62，而 UOS 20（Debian 10）自带 GLib 2.58.3。
+# 上游（自 0.3.2 起）要求 GLib >= 2.62，而 UOS 20（Debian 10）自带 GLib 2.58.3。
 # 不能用「升级构建机 glib」来解决——目标机也是 2.58，升了链接出来的二进制在目标机照样跑不起来。
 #
 # 本增强版已把 src/meson.build 的依赖下限调回 2.58，并在 src/fsearch_compat.h 里为
-# 0.3.2 真正用到的两个 2.62 新 API（g_ptr_array_copy / g_clear_signal_handler）
+# 真正用到的两个 2.62 新 API（g_ptr_array_copy / g_clear_signal_handler）
 # 提供了语义等价的垫片实现（GLIB_VERSION_MAX_ALLOWED 条件编译）。
 # 因此这里无需再改写源码，只需校验垫片文件在位，避免误用上游原版目录编译。
 if [ ! -f "$SRC/src/fsearch_compat.h" ]; then
   echo "错误：源码里缺少 src/fsearch_compat.h（GLib 2.58 兼容垫片）。" >&2
   echo "     当前源码: $SRC" >&2
-  echo "     请确认编译的是本增强版源码目录，而不是上游 fsearch-0.3.2 原版 tar 包。" >&2
+  echo "     请确认编译的是本增强版源码目录，而不是上游 fsearch-0.3.3 原版 tar 包。" >&2
   exit 1
 fi
 echo "  已找到 GLib 兼容垫片: src/fsearch_compat.h"
@@ -205,7 +236,7 @@ chmod +x "$DEST$PREFIX/bin/fsearch"
 
 # 顺手把 README 也打进包里，方便单位电脑上查看
 cat > "$DEST$PREFIX/README.txt" <<'EOF'
-FSearch 0.3.2 便携包（为统信 UOS 20 / Debian 10 编译）
+FSearch 0.3.3.1 便携包（为统信 UOS 20 / Debian 10 编译）
 - 直接运行：/opt/fsearch/bin/fsearch
 - 或在 install_offline.sh 之后直接敲：fsearch
 - 卸载：sudo rm -rf /opt/fsearch /usr/local/bin/fsearch

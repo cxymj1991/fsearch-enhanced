@@ -91,6 +91,8 @@ struct _FsearchApplicationWindow {
     // 已生效的"搜索范围"下拉框最大宽度（像素）；-1 表示未施加限制（自然宽度即可）。
     // 用于把框宽限制在窗口宽度的 1/2 以内，避免长路径把搜索框挤窄。
     gint scope_combo_cap;
+    // 已应用的搜索框自定义宽度（0 表示自动铺满）；用于避免重复触发尺寸重算
+    gint search_entry_custom_width;
 };
 
 typedef enum {
@@ -357,6 +359,7 @@ fsearch_window_apply_config(FsearchApplicationWindow *self) {
     }
     fsearch_application_window_apply_search_revealer_config(self);
     fsearch_application_window_apply_statusbar_revealer_config(self);
+    fsearch_application_window_apply_header_width_config(self);
     apply_filter_config(self);
 
     const uint32_t num_items = fsearch_application_get_num_db_entries(app);
@@ -697,6 +700,17 @@ scope_combo_apply_width_limit(FsearchApplicationWindow *win) {
     if (!cb) {
         return;
     }
+    // 用户在首选项里指定了固定宽度（像素）时直接采用，不再套用"不超过窗口 1/2"的自动规则
+    FsearchConfig *config = fsearch_application_get_config(FSEARCH_APPLICATION_DEFAULT);
+    const gint user_w = config ? config->scope_combo_width : 0;
+    if (user_w > 0) {
+        const gint w = CLAMP(user_w, 80, 800);
+        if (win->scope_combo_cap != w) {
+            win->scope_combo_cap = w;
+            gtk_widget_set_size_request(cb, w, -1);
+        }
+        return;
+    }
     gint win_w = gtk_widget_get_allocated_width(GTK_WIDGET(win));
     if (win_w <= 1) {
         return; // 窗口尚未完成首帧布局，宽度未知，暂不处理（后续 size-allocate 会再触发）
@@ -704,6 +718,7 @@ scope_combo_apply_width_limit(FsearchApplicationWindow *win) {
     if (win->scope_combo_cap > 0) {
         // 当前施加了上限，先解除才能测到真实自然宽度
         gtk_widget_set_size_request(cb, -1, -1);
+        win->scope_combo_cap = -1;
     }
     gint min_w = 0, nat_w = 0;
     gtk_widget_get_preferred_width(cb, &min_w, &nat_w);
@@ -713,6 +728,33 @@ scope_combo_apply_width_limit(FsearchApplicationWindow *win) {
         win->scope_combo_cap = desired;
         gtk_widget_set_size_request(cb, desired, -1);
     }
+}
+
+// 应用顶部搜索栏宽度配置（搜索框宽度 / 搜索范围下拉框宽度）
+void
+fsearch_application_window_apply_header_width_config(FsearchApplicationWindow *win) {
+    g_assert(FSEARCH_IS_APPLICATION_WINDOW(win));
+    FsearchConfig *config = fsearch_application_get_config(FSEARCH_APPLICATION_DEFAULT);
+    const gint entry_w = config ? config->search_entry_width : 0;
+    if (entry_w > 0) {
+        const gint w = CLAMP(entry_w, 100, 2000);
+        if (win->search_entry_custom_width != w) {
+            // 固定宽度：取消 hexpand，并让 GtkEntry 的自然宽度不再撑大最小宽度，
+            // 这样实际宽度就由 size_request 的像素值决定。
+            gtk_entry_set_width_chars(GTK_ENTRY(win->search_entry), 1);
+            gtk_widget_set_size_request(win->search_entry, w, -1);
+            gtk_widget_set_hexpand(win->search_entry, FALSE);
+            win->search_entry_custom_width = w;
+        }
+    }
+    else if (win->search_entry_custom_width != 0) {
+        // 恢复自动铺满
+        gtk_entry_set_width_chars(GTK_ENTRY(win->search_entry), -1);
+        gtk_widget_set_size_request(win->search_entry, -1, -1);
+        gtk_widget_set_hexpand(win->search_entry, TRUE);
+        win->search_entry_custom_width = 0;
+    }
+    scope_combo_apply_width_limit(win);
 }
 
 // 把 folder 记入"搜索范围"最近选择历史：去重后置于最前、最多保留 10 个，并持久化到配置。
@@ -1055,8 +1097,10 @@ on_listview_draw_row(cairo_t *cr,
 }
 
 static void
-on_listview_sort(int sort_order, GtkSortType sort_type, gpointer user_data) {
-    FsearchApplicationWindow *win = FSEARCH_APPLICATION_WINDOW(user_data);
+trigger_listview_sort(FsearchApplicationWindow *win, int sort_order, GtkSortType sort_type) {
+    if (!win || !win->db) {
+        return;
+    }
     const guint win_id = gtk_application_window_get_id(GTK_APPLICATION_WINDOW(win));
 
     if (win->work_sort) {
@@ -1066,6 +1110,30 @@ on_listview_sort(int sort_order, GtkSortType sort_type, gpointer user_data) {
     win->work_sort = fsearch_database_work_new_sort(win_id, sort_order, sort_type);
 
     fsearch_database_queue_work(win->db, win->work_sort);
+}
+
+static void
+on_listview_sort(int sort_order, GtkSortType sort_type, gpointer user_data) {
+    FsearchApplicationWindow *win = FSEARCH_APPLICATION_WINDOW(user_data);
+    trigger_listview_sort(win, sort_order, sort_type);
+}
+
+// 当前列表正按"打开次数"排序时，计数变化（打开某结果）后需要用最新计数重新排序，
+// 否则新打开的条目仍停留在旧位置，看起来就像排序没生效。
+void
+fsearch_application_window_refresh_open_count_sort(FsearchApplicationWindow *win) {
+    if (!win) {
+        return;
+    }
+    FsearchListView *list = fsearch_application_window_get_listview(win);
+    if (!list) {
+        return;
+    }
+    if (fsearch_list_view_get_sort_order(list) == DATABASE_INDEX_PROPERTY_OPEN_COUNT) {
+        trigger_listview_sort(win,
+                              DATABASE_INDEX_PROPERTY_OPEN_COUNT,
+                              fsearch_list_view_get_sort_type(list));
+    }
 }
 
 static void
@@ -1113,6 +1181,13 @@ add_columns(FsearchListView *view, FsearchConfig *config) {
                                                                       restore ? config->show_modified_column : TRUE,
                                                                       FALSE,
                                                                       restore ? config->modified_column_width : 125);
+    FsearchListViewColumn *open_count_col = fsearch_list_view_column_new(DATABASE_INDEX_PROPERTY_OPEN_COUNT,
+                                                                          _("打开次数"),
+                                                                          PANGO_ALIGN_RIGHT,
+                                                                          PANGO_ELLIPSIZE_END,
+                                                                          restore ? config->show_open_count_column : TRUE,
+                                                                          FALSE,
+                                                                          restore ? config->open_count_column_width : 80);
 
     fsearch_list_view_append_column(FSEARCH_LIST_VIEW(view), name_col);
     fsearch_list_view_append_column(FSEARCH_LIST_VIEW(view), path_col);
@@ -1120,6 +1195,10 @@ add_columns(FsearchListView *view, FsearchConfig *config) {
     fsearch_list_view_append_column(FSEARCH_LIST_VIEW(view), type_col);
     fsearch_list_view_append_column(FSEARCH_LIST_VIEW(view), size_col);
     fsearch_list_view_append_column(FSEARCH_LIST_VIEW(view), changed_col);
+    fsearch_list_view_append_column(FSEARCH_LIST_VIEW(view), open_count_col);
+    fsearch_list_view_column_set_tooltip(open_count_col,
+                                         _("打开次数：记录该结果每次被打开（双击/回车/右键打开）的累计次数，\n"
+                                           "点击列标题可按历史打开次数排序。"));
     fsearch_list_view_column_set_tooltip(type_col,
                                          _("Sorting by <b>Type</b> can take a few seconds with many results.\n\n"
                                            "This sort order is not persistent, it will be reset when the search term "
@@ -1530,6 +1609,9 @@ get_sort_order_for_name(const char *name) {
     else if (!strcmp(name, DATABASE_INDEX_PROPERTY_FILETYPE_STRING)) {
         return DATABASE_INDEX_PROPERTY_FILETYPE;
     }
+    else if (!strcmp(name, DATABASE_INDEX_PROPERTY_OPEN_COUNT_STRING)) {
+        return DATABASE_INDEX_PROPERTY_OPEN_COUNT;
+    }
     else {
         return DATABASE_INDEX_PROPERTY_NAME;
     }
@@ -1556,6 +1638,9 @@ get_sort_name_for_type(FsearchDatabaseIndexProperty type) {
         break;
     case DATABASE_INDEX_PROPERTY_SIZE:
         name = DATABASE_INDEX_PROPERTY_SIZE_STRING;
+        break;
+    case DATABASE_INDEX_PROPERTY_OPEN_COUNT:
+        name = DATABASE_INDEX_PROPERTY_OPEN_COUNT_STRING;
         break;
     default:
         name = DATABASE_INDEX_PROPERTY_NAME_STRING;
@@ -1596,6 +1681,7 @@ fsearch_application_window_prepare_shutdown(gpointer self) {
             {DATABASE_INDEX_PROPERTY_EXTENSION, &config->extension_column_width},
             {DATABASE_INDEX_PROPERTY_SIZE, &config->size_column_width},
             {DATABASE_INDEX_PROPERTY_MODIFICATION_TIME, &config->modified_column_width},
+            {DATABASE_INDEX_PROPERTY_OPEN_COUNT, &config->open_count_column_width},
         };
         for (int i = 0; i < G_N_ELEMENTS(columns); i++) {
             const FsearchListViewColumn *col = fsearch_list_view_get_first_column_for_type(list_view, columns[i].type);
@@ -1622,9 +1708,9 @@ fsearch_application_window_added(FsearchApplicationWindow *win, FsearchApplicati
 
     FsearchDatabaseIndexProperty sort_order = config->restore_sort_order ? get_sort_order_for_name(config->sort_by)
                                                                          : DATABASE_INDEX_PROPERTY_NAME;
-    if (sort_order == DATABASE_INDEX_PROPERTY_FILETYPE) {
-        // file type order is not indexed, so it would make startup really slow
-        // -> fall back to sort by name instead
+    if (sort_order == DATABASE_INDEX_PROPERTY_FILETYPE || sort_order == DATABASE_INDEX_PROPERTY_OPEN_COUNT) {
+        // file type / open count order is not indexed, so it would make startup really slow
+        // -> fall back to sort by name instead (用户启动后可随时点击对应列标题排序)
         sort_order = DATABASE_INDEX_PROPERTY_NAME;
     }
     const GtkSortType sort_type = config->restore_sort_order
@@ -1766,6 +1852,7 @@ fsearch_application_window_update_listview_config(FsearchApplicationWindow *win)
     FsearchConfig *config = fsearch_application_get_config(FSEARCH_APPLICATION_DEFAULT);
     fsearch_list_view_set_single_click_activate(win->result_view->list_view, config->single_click_open);
     gtk_widget_set_has_tooltip(GTK_WIDGET(win->result_view->list_view), config->enable_list_tooltips);
+    fsearch_application_window_apply_header_width_config(win);
 
     redraw_listview(win);
 }

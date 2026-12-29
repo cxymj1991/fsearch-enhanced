@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FSearch 0.1beta\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-20 13:29+0200\n"
+"POT-Creation-Date: 2026-12-22 10:24+0100\n"
 "PO-Revision-Date: 2026-01-17 03:01+0000\n"
 "Last-Translator: 이연우 <youbot.maguni@gmail.com>\n"
 "Language-Team: Korean <https://hosted.weblate.org/projects/fsearch/"
@@ -412,11 +412,11 @@ msgstr "버전 정보 출력 후 종료"
 msgid "Index rescan: applying changes…"
 msgstr ""
 
-#: src/fsearch_database_file.c:1337
+#: src/fsearch_database_file.c:1356
 msgid "Loading folders…"
 msgstr "폴더를 로딩하는 중…"
 
-#: src/fsearch_database_file.c:1353
+#: src/fsearch_database_file.c:1372
 msgid "Loading files…"
 msgstr "파일을 로딩하는 중…"
 

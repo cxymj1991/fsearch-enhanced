@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: FSearch 0.1beta\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-20 13:29+0200\n"
+"POT-Creation-Date: 2026-12-22 10:24+0100\n"
 "PO-Revision-Date: 2026-07-20 00:42+0000\n"
 "Last-Translator: Ryo Nakano <ryonakaknock3@gmail.com>\n"
 "Language-Team: Japanese <https://hosted.weblate.org/projects/fsearch/"
@@ -423,11 +423,11 @@ msgstr "バージョン情報を表示して終了する"
 msgid "Index rescan: applying changes…"
 msgstr "インデックスの再スキャン: 変更を適用しています…"
 
-#: src/fsearch_database_file.c:1337
+#: src/fsearch_database_file.c:1356
 msgid "Loading folders…"
 msgstr "フォルダーを読み込んでいます…"
 
-#: src/fsearch_database_file.c:1353
+#: src/fsearch_database_file.c:1372
 msgid "Loading files…"
 msgstr "ファイルを読み込んでいます…"
 

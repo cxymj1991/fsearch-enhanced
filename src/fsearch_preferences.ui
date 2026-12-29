@@ -2,6 +2,18 @@
 <!-- Generated with glade 3.40.0 -->
 <interface>
   <requires lib="gtk+" version="3.18"/>
+    <object class="GtkAdjustment" id="search_entry_width_adjustment">
+        <property name="lower">0</property>
+        <property name="upper">2000</property>
+        <property name="step-increment">10</property>
+        <property name="page-increment">50</property>
+    </object>
+    <object class="GtkAdjustment" id="scope_combo_width_adjustment">
+        <property name="lower">0</property>
+        <property name="upper">800</property>
+        <property name="step-increment">10</property>
+        <property name="page-increment">40</property>
+    </object>
     <template class="FsearchPreferencesDialog" parent="GtkDialog">
     <property name="can-focus">False</property>
     <property name="title" translatable="yes">Preferences</property>
@@ -591,6 +603,97 @@
                                 <property name="expand">False</property>
                                 <property name="fill">True</property>
                                 <property name="position">7</property>
+                              </packing>
+                            </child>
+                            <child>
+                              <object class="GtkBox">
+                                <property name="visible">True</property>
+                                <property name="can-focus">False</property>
+                                <property name="orientation">vertical</property>
+                                <property name="spacing">2</property>
+                                <child>
+                                  <object class="GtkBox">
+                                    <property name="visible">True</property>
+                                    <property name="can-focus">False</property>
+                                    <property name="spacing">6</property>
+                                    <child>
+                                      <object class="GtkLabel">
+                                        <property name="visible">True</property>
+                                        <property name="can-focus">False</property>
+                                        <property name="label" translatable="yes">搜索栏宽度（像素，0=自动铺满）：</property>
+                                      </object>
+                                      <packing>
+                                        <property name="expand">False</property>
+                                        <property name="fill">True</property>
+                                        <property name="position">0</property>
+                                      </packing>
+                                    </child>
+                                    <child>
+                                      <object class="GtkSpinButton" id="search_entry_width_spinbutton">
+                                        <property name="visible">True</property>
+                                        <property name="can-focus">True</property>
+                                        <property name="tooltip-text" translatable="yes">顶部搜索输入框的宽度（像素）。0 表示自动铺满剩余空间；例如设为 400 可让搜索栏固定为 400 像素宽。</property>
+                                        <property name="adjustment">search_entry_width_adjustment</property>
+                                        <property name="numeric">True</property>
+                                        <property name="value">0</property>
+                                      </object>
+                                      <packing>
+                                        <property name="expand">False</property>
+                                        <property name="fill">True</property>
+                                        <property name="position">1</property>
+                                      </packing>
+                                    </child>
+                                  </object>
+                                  <packing>
+                                    <property name="expand">False</property>
+                                    <property name="fill">True</property>
+                                    <property name="position">0</property>
+                                  </packing>
+                                </child>
+                                <child>
+                                  <object class="GtkBox">
+                                    <property name="visible">True</property>
+                                    <property name="can-focus">False</property>
+                                    <property name="spacing">6</property>
+                                    <child>
+                                      <object class="GtkLabel">
+                                        <property name="visible">True</property>
+                                        <property name="can-focus">False</property>
+                                        <property name="label" translatable="yes">搜索范围下拉框宽度（像素，0=自动）：</property>
+                                      </object>
+                                      <packing>
+                                        <property name="expand">False</property>
+                                        <property name="fill">True</property>
+                                        <property name="position">0</property>
+                                      </packing>
+                                    </child>
+                                    <child>
+                                      <object class="GtkSpinButton" id="scope_combo_width_spinbutton">
+                                        <property name="visible">True</property>
+                                        <property name="can-focus">True</property>
+                                        <property name="tooltip-text" translatable="yes">顶部"搜索范围"下拉框的宽度（像素）。0 表示自动（不超过窗口宽度的一半）；例如设为 220 可固定为 220 像素宽，长路径仍会自动省略。</property>
+                                        <property name="adjustment">scope_combo_width_adjustment</property>
+                                        <property name="numeric">True</property>
+                                        <property name="value">0</property>
+                                      </object>
+                                      <packing>
+                                        <property name="expand">False</property>
+                                        <property name="fill">True</property>
+                                        <property name="position">1</property>
+                                      </packing>
+                                    </child>
+                                  </object>
+                                  <packing>
+                                    <property name="expand">False</property>
+                                    <property name="fill">True</property>
+                                    <property name="position">1</property>
+                                  </packing>
+                                </child>
+                              </object>
+                              <packing>
+                                <property name="expand">False</property>
+                                <property name="fill">True</property>
+                                <property name="position">8</property>
                               </packing>
                             </child>
                           </object>

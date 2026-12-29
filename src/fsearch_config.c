@@ -132,6 +132,9 @@ static const FsearchKeyData INTERFACE_SECTION[] = {
     CONF_BOOL(show_extension_column, true),
     CONF_BOOL(show_size_column, true),
     CONF_BOOL(show_modified_column, true),
+    CONF_BOOL(show_open_count_column, true),
+    CONF_INT(search_entry_width, 0),
+    CONF_INT(scope_combo_width, 0),
     CONF_BOOL(sort_ascending, true),
     CONF_STR(sort_by, "Name"),
     CONF_INT(name_column_width, 250),
@@ -140,6 +143,7 @@ static const FsearchKeyData INTERFACE_SECTION[] = {
     CONF_INT(extension_column_width, 100),
     CONF_INT(size_column_width, 75),
     CONF_INT(modified_column_width, 75),
+    CONF_INT(open_count_column_width, 80),
     CONF_INT(name_column_pos, 0),
     CONF_INT(path_column_pos, 1),
     CONF_INT(type_column_pos, 2),
@@ -678,6 +682,7 @@ config_load(FsearchConfig *config) {
             config->show_extension_column = true;
             config->show_size_column = true;
             config->show_modified_column = true;
+            config->show_open_count_column = true;
         }
 
         // Search
@@ -885,7 +890,8 @@ config_cmp(FsearchConfig *c1, FsearchConfig *c2) {
         result.search_config_changed = true;
     }
     if (c1->highlight_search_terms != c2->highlight_search_terms || c1->show_listview_icons != c2->show_listview_icons
-        || c1->single_click_open != c2->single_click_open || c1->enable_list_tooltips != c2->enable_list_tooltips) {
+        || c1->single_click_open != c2->single_click_open || c1->enable_list_tooltips != c2->enable_list_tooltips
+        || c1->search_entry_width != c2->search_entry_width || c1->scope_combo_width != c2->scope_combo_width) {
         result.listview_config_changed = true;
     }
 

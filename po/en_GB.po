@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: fsearch 0.1beta4.58-6c306-dirty\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-20 13:29+0200\n"
+"POT-Creation-Date: 2026-12-22 10:24+0100\n"
 "PO-Revision-Date: 2022-08-15 12:19+0000\n"
 "Last-Translator: Christian Boxdörfer <christian.boxdoerfer@posteo.de>\n"
 "Language-Team: English (United Kingdom) <https://hosted.weblate.org/projects/"
@@ -420,11 +420,11 @@ msgstr "Print version information and exit"
 msgid "Index rescan: applying changes…"
 msgstr ""
 
-#: src/fsearch_database_file.c:1337
+#: src/fsearch_database_file.c:1356
 msgid "Loading folders…"
 msgstr "Loading folders…"
 
-#: src/fsearch_database_file.c:1353
+#: src/fsearch_database_file.c:1372
 msgid "Loading files…"
 msgstr "Loading files…"
 

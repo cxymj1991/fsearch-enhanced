@@ -20,6 +20,9 @@ typedef struct FsearchDatabaseEntry FsearchDatabaseEntry;
 typedef struct FsearchDatabaseEntryCompareContext {
     GHashTable *file_type_table;
     GHashTable *entry_to_file_type_table;
+    // 打开次数排序用：快照（path -> GUINT_TO_POINTER(count)）与按 entry 指针的计数缓存
+    GHashTable *open_count_snapshot;
+    GHashTable *entry_open_count_cache;
     FsearchDatabaseSortOrderChain chain;
 } FsearchDatabaseEntryCompareContext;
 

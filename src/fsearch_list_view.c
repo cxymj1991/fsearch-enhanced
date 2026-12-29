@@ -1,4 +1,5 @@
 #include "fsearch_list_view.h"
+#include "fsearch_database_index_properties.h"
 #include "fsearch_drag_drop.h"
 
 #include <cairo.h>
@@ -2225,6 +2226,10 @@ on_fsearch_list_view_header_button_clicked(GtkButton *button, gpointer user_data
     if (col->view->sort_func) {
         if (current_sort_order == col->type) {
             col->view->sort_func(col->type, !current_sort_type, col->view->sort_func_data);
+        }
+        else if (col->type == DATABASE_INDEX_PROPERTY_OPEN_COUNT) {
+            // 打开次数列首次点击默认按"打开最多在前"（降序），更符合直觉
+            col->view->sort_func(col->type, GTK_SORT_DESCENDING, col->view->sort_func_data);
         }
         else {
             col->view->sort_func(col->type, GTK_SORT_ASCENDING, col->view->sort_func_data);
